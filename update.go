@@ -19,7 +19,7 @@ import (
 )
 
 // version wird beim Bauen gesetzt: -ldflags "-X main.version=1.2.0"
-var version = "1.3.0"
+var version = "1.4.0"
 
 const updateRepo = "TeizenGoty/teizen-boost"
 const assetExe = "TeizenBoost.exe"
