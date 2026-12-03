@@ -1,7 +1,7 @@
 name: release
 on:
-  push:
-    tags: ['v*']
+  release:
+    types: [published]
 permissions:
   contents: write
 jobs:
@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -26,4 +28,4 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" TeizenBoost.exe TeizenBoost.exe.sha256 --title "Teizen Boost $GITHUB_REF_NAME" --notes "Neue Version von Teizen Boost."
+        run: gh release upload "$GITHUB_REF_NAME" TeizenBoost.exe TeizenBoost.exe.sha256 --clobber
