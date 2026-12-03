@@ -121,6 +121,19 @@ function gameHead(game,label,field,exeName){
     dir?[h("label",{},"Ordner der Einstellungsdateien (GameUserSettings.ini, Engine.ini)"),dir,h("div",{class:"d"},"Standard passt für die meisten. Falls Retrac einen eigenen Ordner nutzt, hier ändern.")]:null)
 }
 
+async function pickPath(game){
+  const field={retrac:"retracExe",fortnite:"fortniteExe",valorant:"valorantExe"}[game];
+  toast("Es öffnet sich ein Fenster. Wähle die Spiel-exe aus. (Falls du nichts siehst: Taskleiste prüfen.)");
+  const r=await api("/api/browse",{game});
+  if(!r.path){toast("Nichts ausgewählt");return}
+  const cfg=S.config;
+  const c={retracExe:cfg.retracExe||"",fortniteExe:cfg.fortniteExe||"",valorantExe:cfg.valorantExe||"",configDir:cfg.configDir,custom:cfg.custom};
+  c[field]=r.path;
+  const sv=await api("/api/config",c);
+  if(!sv.ok){toast(sv.error);return}
+  toast("Pfad gespeichert. Die Tweaks sind jetzt frei.");load()
+}
+
 function tweakList(group){
   const list=S.tweaks.filter(t=>t.group===group);
   const boxes={};
@@ -136,6 +149,7 @@ function tweakList(group){
         h("div",{class:"t"},t.title,h("span",{class:"tag "+t.impact},"Wirkung: "+t.impact),t.reboot?h("span",{class:"tag"},"Neustart"):null,t.applied?h("span",{class:"tag hoch"},"aktiv"):null),
         h("div",{class:"d"},t.desc),
         t.unavailable&&!t.applied?h("div",{class:"d",style:"color:var(--warn)"},t.unavailable):null,
+        t.unavailable&&!t.applied&&t.unavailable.includes("Pfad")&&["retrac","fortnite","valorant"].includes(group)?h("div",{class:"bar"},h("button",{class:"b",onclick:()=>pickPath(group)},"Jetzt Spiel-exe auswählen")):null,
         h("details",{},h("summary",{},"Vorschau: was genau wird geändert"),h("pre",{},(t.preview||[]).join("\n")||"(erst nach Pfad-Auswahl sichtbar)"))),
         t.applied?h("button",{class:"b s",onclick:async()=>{const r=await api("/api/restore",{ids:[t.id]});toast(r.ok?"Zurückgesetzt":"Fehler: "+r.errors.join("\n"));load()}},"Zurücksetzen"):null)));
   });
