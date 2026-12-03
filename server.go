@@ -690,3 +690,23 @@ func serve(a *App) (string, error) {
 }
 
 var _ = fs.ErrNotExist
+
+// autoFillPaths trägt beim Start die Pfade zu Fortnite und Valorant selbst ein (aus Epic- und Riot-Dateien, schnell).
+func (a *App) autoFillPaths() {
+	a.st.mu.Lock()
+	defer a.st.mu.Unlock()
+	changed := false
+	if a.st.Cfg.FortniteExe == "" {
+		if f := epicInstall("Fortnite", `FortniteGame\Binaries\Win64\`+gameExe["fortnite"]); len(f) > 0 {
+			a.st.Cfg.FortniteExe, changed = f[0], true
+		}
+	}
+	if a.st.Cfg.ValorantExe == "" {
+		if f := riotInstall(gameExe["valorant"]); len(f) > 0 {
+			a.st.Cfg.ValorantExe, changed = f[0], true
+		}
+	}
+	if changed {
+		_ = a.st.saveCfg()
+	}
+}

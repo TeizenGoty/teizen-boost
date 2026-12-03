@@ -61,6 +61,7 @@ func main() {
 		}
 	}
 	app := &App{sys: sys, st: st, token: newToken()}
+	app.autoFillPaths()
 	url, err := serve(app)
 	if err != nil {
 		fatal("Lokaler Server konnte nicht starten: " + err.Error())
