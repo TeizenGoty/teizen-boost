@@ -115,6 +115,29 @@ func relaunchAsAdmin() bool {
 }
 
 func openBrowser(url string) {
+	// Eigenes App-Fenster (ohne Tabs und Adressleiste) mit Edge oder Chrome, die fast jeder Windows-PC hat.
+	pf, pf86, la := os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), os.Getenv("LOCALAPPDATA")
+	cands := []string{
+		pf86 + `\Microsoft\Edge\Application\msedge.exe`,
+		pf + `\Microsoft\Edge\Application\msedge.exe`,
+		pf + `\Google\Chrome\Application\chrome.exe`,
+		pf86 + `\Google\Chrome\Application\chrome.exe`,
+		la + `\Google\Chrome\Application\chrome.exe`,
+	}
+	for _, exe := range cands {
+		if exe == "" || exe[0] == '\\' {
+			continue
+		}
+		if _, err := os.Stat(exe); err != nil {
+			continue
+		}
+		prof := la + `\TeizenBoost\window`
+		cmd := exec.Command(exe, "--app="+url, "--window-size=1150,880", "--user-data-dir="+prof,
+			"--no-first-run", "--no-default-browser-check", "--disable-features=Translate")
+		if cmd.Start() == nil {
+			return
+		}
+	}
 	if err := hidden(exec.Command("rundll32", "url.dll,FileProtocolHandler", url)).Start(); err != nil {
 		_ = hidden(exec.Command("cmd", "/c", "start", "", url)).Start()
 	}
