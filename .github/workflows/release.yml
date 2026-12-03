@@ -1,0 +1,29 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go vet ./... && go test ./...
+      - name: Build
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=${VER}" -o TeizenBoost.exe .
+          sha256sum TeizenBoost.exe | awk '{print $1}' > TeizenBoost.exe.sha256
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" TeizenBoost.exe TeizenBoost.exe.sha256 --title "Teizen Boost $GITHUB_REF_NAME" --notes "Neue Version von Teizen Boost."
