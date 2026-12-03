@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Teizen Boost</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0b0d12;--card:#141824;--line:#232a3b;--tx:#e8ecf5;--mut:#8a94ab;--ac:#7c6cff;--ok:#3ddc97;--warn:#ffb454;--bad:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font-size:20px;margin:0;white-space:nowrap}h1 b{color:var(--ac)}
+.pill{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.pill.ok{color:var(--ok);border-color:#1f5a41}.pill.bad{color:var(--bad);border-color:#6b2b2b}
+nav{display:flex;gap:6px;padding:12px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav button{background:none;border:1px solid transparent;color:var(--mut);padding:8px 12px;border-radius:8px;cursor:pointer;font-size:15px}
+nav button.on{color:var(--tx);background:var(--card);border-color:var(--line)}
+main{max-width:980px;margin:0 auto;padding:20px 24px 80px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.row{display:flex;gap:12px;align-items:flex-start}
+.row>.g{flex:1}
+.t{font-weight:600}.d{color:var(--mut);font-size:13.5px;margin-top:2px}
+.tag{font-size:11px;padding:2px 7px;border-radius:6px;margin-left:6px;vertical-align:middle;background:#1d2335;color:var(--mut)}
+.tag.hoch{color:var(--ok)}.tag.mittel{color:var(--warn)}
+input[type=checkbox]{width:18px;height:18px;margin-top:3px;accent-color:var(--ac)}
+button.b{background:var(--ac);border:0;color:#fff;padding:9px 16px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600}
+button.b.s{background:#252c42}button.b.r{background:#5a2a2f}
+button.b:disabled{opacity:.5;cursor:default}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+details summary{cursor:pointer;color:var(--ac);font-size:13px;margin-top:6px}
+pre{background:#0c0f17;border:1px solid var(--line);padding:10px;border-radius:8px;overflow:auto;font:12.5px/1.5 Consolas,monospace;margin:6px 0 0;white-space:pre-wrap}
+input[type=text]{background:#0c0f17;border:1px solid var(--line);color:var(--tx);padding:8px 10px;border-radius:8px;width:100%;font-size:14px}
+label{font-size:13px;color:var(--mut);display:block;margin:8px 0 4px}
+.note{color:var(--mut);font-size:13px;margin:6px 0 14px}
+.warn{border-color:#6b5320;background:#1d1809}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+th{color:var(--mut);font-weight:500;font-size:12.5px}
+.meter{height:8px;border-radius:4px;background:#1d2335;min-width:90px;overflow:hidden}.meter i{display:block;height:100%;background:var(--ok)}
+.best{color:var(--ok);font-weight:700}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#202845;border:1px solid var(--line);padding:10px 16px;border-radius:10px;display:none;max-width:90vw;z-index:9;white-space:pre-wrap}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Teizen <b>Boost</b></h1>
+  <span class="pill" id="pVer"></span><span class="pill" id="pAdmin"></span><span class="pill" id="pCpu"></span><span class="pill" id="pConn"></span>
+  <span style="flex:1"></span>
+  <button class="b s" id="bPoint">Wiederherstellungspunkt</button>
+  <button class="b r" id="bRestoreAll">Alles zurücksetzen</button>
+</header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<div id="toast"></div>
+
+<script>
+const TOKEN="{{TOKEN}}";
+let S=null, tab="retrac";
+const TABS=[["retrac","Retrac"],["fortnite","Fortnite"],["valorant","Valorant"],["games","Alle Spiele"],["network","Netzwerk"],["finder","Server-Finder"],["about","Info"]];
+
+const $=s=>document.querySelector(s);
+function h(tag,attrs,...kids){const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(attrs||{})){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?"":v)}
+  for(const c of kids.flat()){if(c==null)continue;e.append(c.nodeType?c:document.createTextNode(c))}
+  return e}
+let dead=false;
+function showDead(){if(dead)return;dead=true;document.body.replaceChildren(h("div",{style:"max-width:560px;margin:80px auto;padding:0 20px"},
+  h("h1",{},"Teizen Boost ist nicht mehr gestartet"),
+  h("p",{class:"d"},"Das Programm wurde beendet, deshalb kann diese Seite nichts mehr laden. Starte Teizen Boost einfach neu (Desktop-Verknüpfung oder TeizenBoost.exe). Danach öffnet sich eine neue Seite. Diese hier kannst du schließen."),
+  h("p",{class:"d"},"Deine bisherigen Änderungen bleiben aktiv.")))}
+async function api(p,body){
+  let r;
+  try{r=await fetch(p,{method:body?"POST":"GET",headers:{"X-TB":TOKEN,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined})}
+  catch(e){showDead();throw e}
+  if(!r.ok)throw new Error("Fehler "+r.status);
+  return r.json()}
+let tt;function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(()=>t.style.display="none",6000)}
+
+async function load(){S=await api("/api/state");render()}
+function render(){
+  const pa=$("#pAdmin");pa.textContent=S.admin?"Administrator":"Kein Admin";pa.className="pill "+(S.admin?"ok":"bad");
+  $("#pCpu").textContent=S.cpu||"CPU unbekannt";
+  $("#pVer").textContent="Version "+S.version;
+  let c="";try{const j=JSON.parse(S.connection||"{}");c=[j.Name,j.LinkSpeed].filter(Boolean).join(" · ")}catch(e){}
+  $("#pConn").textContent=c||"Verbindung unbekannt";
+  if(S.demo)$("#pAdmin").textContent="DEMO (kein Windows)";
+  const nav=$("#nav");nav.replaceChildren(...TABS.map(([k,l])=>h("button",{class:k===tab?"on":"",onclick:()=>{tab=k;render()}},l)));
+  const m=$("#main");m.replaceChildren();
+  if(tab==="retrac")m.append(gameHead("retrac","Retrac","retracExe","FortniteClient-Win64-Shipping.exe"),tweakList("retrac"));
+  else if(tab==="fortnite")m.append(note("Offizielles Fortnite (Epic, Easy Anti-Cheat). Hier gibt es bewusst nur Windows-Einstellungen, die du auch von Hand in Windows setzen könntest. Keine Spieldateien, keine Engine.ini. FPS-Limit und Grafik stellst du am besten im Spiel selbst ein."),gameHead("fortnite","Fortnite","fortniteExe","FortniteClient-Win64-Shipping.exe"),tweakList("fortnite"));
+  else if(tab==="valorant")m.append(note("Valorant (Riot Vanguard). Auch hier nur Windows-Einstellungen, keine Eingriffe ins Spiel und keine Dateien von Valorant. FPS und Grafik stellst du im Spiel ein."),gameHead("valorant","Valorant","valorantExe","VALORANT-Win64-Shipping.exe"),tweakList("valorant"));
+  else if(tab==="games")m.append(note("Diese Einstellungen helfen in allen Spielen. Jede Änderung ist mit „Vorschau“ einsehbar und lässt sich zurücknehmen."),tweakList("games"),cleaner(),procCard());
+  else if(tab==="network")m.append(note("Ehrlich vorweg: Kein Programm kann deinen Ping unter die Entfernung zum Server drücken. Hier sind die Dinge, die wirklich etwas bringen."),wifiNote(),bloatCard(),tweakList("network"),dnsCard());
+  else if(tab==="finder")m.append(finder());
+  else m.append(about());
+}
+function note(t){return h("div",{class:"note"},t)}
+
+function gameHead(game,label,field,exeName){
+  const cfg=S.config;
+  const exe=h("input",{type:"text",value:cfg[field]||"",placeholder:"C:\\...\\"+exeName});
+  const dir=game==="retrac"?h("input",{type:"text",value:cfg.configDir||""}):null;
+  const found=h("div",{class:"note"});
+  const save=async()=>{
+    const c={retracExe:cfg.retracExe||"",fortniteExe:cfg.fortniteExe||"",valorantExe:cfg.valorantExe||"",configDir:dir?dir.value:cfg.configDir,custom:cfg.custom};
+    c[field]=exe.value;
+    const r=await api("/api/config",c);if(!r.ok)toast(r.error);else{toast("Gespeichert");load()}};
+  return h("div",{class:"card"},
+    h("div",{class:"t"},label+"-Einrichtung"),
+    game==="retrac"?h("div",{class:"d"},"Retrac ist ein Fan-Server mit eigener Spiel-Version. Damit die Tweaks die richtige Datei treffen, brauche ich den Pfad zu deinem Retrac-Spiel."):h("div",{class:"d"},"Ich brauche den Pfad zur Spiel-exe, damit die Windows-Einstellungen für genau dieses Spiel gelten."),
+    h("label",{},"Pfad zur "+exeName),exe,
+    h("div",{class:"bar"},
+      h("button",{class:"b",onclick:async e=>{e.target.disabled=true;const r=await api("/api/browse",{game});e.target.disabled=false;if(r.path){exe.value=r.path;save()}}},"Durchsuchen …"),
+      h("button",{class:"b s",onclick:async e=>{e.target.disabled=true;found.textContent="Suche läuft (bis 25 Sekunden) …";
+        const r=await api("/api/detect",{game});e.target.disabled=false;
+        found.replaceChildren();
+        if(!r.found||!r.found.length){found.textContent="Nichts gefunden. Nimm „Durchsuchen“ und wähle die Datei selbst aus."}
+        else{found.append("Gefunden ("+r.how+"), anklicken zum Übernehmen: ");r.found.forEach(p=>found.append(h("div",{},h("a",{href:"#",style:"color:var(--ac)",onclick:ev=>{ev.preventDefault();exe.value=p;save()}},p))))}}},"Automatisch suchen"),
+      h("button",{class:"b s",onclick:save},"Speichern")),
+    found,
+    dir?[h("label",{},"Ordner der Einstellungsdateien (GameUserSettings.ini, Engine.ini)"),dir,h("div",{class:"d"},"Standard passt für die meisten. Falls Retrac einen eigenen Ordner nutzt, hier ändern.")]:null)
+}
+
+function tweakList(group){
+  const list=S.tweaks.filter(t=>t.group===group);
+  const boxes={};
+  const wrap=h("div");
+  list.forEach(t=>{
+    const cb=h("input",{type:"checkbox"});
+    if(t.applied){cb.checked=true;cb.disabled=true}
+    else if(t.unavailable)cb.disabled=true;
+    else cb.checked=!!t.recommended;
+    boxes[t.id]=cb;
+    wrap.append(h("div",{class:"card"+(t.unavailable&&!t.applied?" warn":"")},
+      h("div",{class:"row"},cb,h("div",{class:"g"},
+        h("div",{class:"t"},t.title,h("span",{class:"tag "+t.impact},"Wirkung: "+t.impact),t.reboot?h("span",{class:"tag"},"Neustart"):null,t.applied?h("span",{class:"tag hoch"},"aktiv"):null),
+        h("div",{class:"d"},t.desc),
+        t.unavailable&&!t.applied?h("div",{class:"d",style:"color:var(--warn)"},t.unavailable):null,
+        h("details",{},h("summary",{},"Vorschau: was genau wird geändert"),h("pre",{},(t.preview||[]).join("\n")||"(erst nach Pfad-Auswahl sichtbar)"))),
+        t.applied?h("button",{class:"b s",onclick:async()=>{const r=await api("/api/restore",{ids:[t.id]});toast(r.ok?"Zurückgesetzt":"Fehler: "+r.errors.join("\n"));load()}},"Zurücksetzen"):null)));
+  });
+  const apply=h("button",{class:"b",onclick:async e=>{
+    const ids=Object.entries(boxes).filter(([,c])=>c.checked&&!c.disabled).map(([id])=>id);
+    if(!ids.length){toast("Nichts ausgewählt");return}
+    e.target.disabled=true;
+    const r=await api("/api/apply",{ids});e.target.disabled=false;
+    if(r.error){toast(r.error);return}
+    const bad=r.results.filter(x=>!x.ok);
+    toast((r.results.length-bad.length)+" angewendet"+(bad.length?"\nFehler:\n"+bad.map(b=>b.id+": "+b.error).join("\n"):"")+(r.reboot?"\nNeustart nötig für volle Wirkung.":""));
+    load()}},"Ausgewählte anwenden");
+  return h("div",{},wrap,h("div",{class:"bar"},apply));
+}
+
+function procCard(){
+  const out=h("div");
+  async function load(){
+    out.textContent="Lade …";
+    const r=await api("/api/procs",{});
+    out.replaceChildren();
+    if(r.error){out.textContent=r.error;return}
+    const prot=r.protected||{};
+    out.append(h("table",{},h("tr",{},h("th",{},"Programm"),h("th",{},"RAM"),h("th",{},"")),
+      r.procs.map(p=>{const locked=!!prot[p.name.toLowerCase()];
+        return h("tr",{},h("td",{},p.name),h("td",{},p.mb+" MB"),
+          h("td",{},locked?h("span",{class:"d"},"geschützt"):h("button",{class:"b s",onclick:async()=>{
+            if(!confirm(p.name+" beenden? Nicht gespeicherte Daten in diesem Programm gehen verloren."))return;
+            const k=await api("/api/kill",{id:p.id});toast(k.ok?k.name+" beendet":k.error);load()}},"Beenden")))}))); 
+  }
+  return h("div",{class:"card"},h("div",{class:"t"},"Was bremst deinen PC?"),
+    h("div",{class:"d"},"Die 25 Programme mit dem meisten Arbeitsspeicher. Beende, was du gerade nicht brauchst (z. B. Browser, Launcher, Discord-Overlay). Windows-Prozesse, Sicherheitsprogramme, Spiele und Teizen Boost sind geschützt und lassen sich hier nicht beenden."),
+    h("div",{class:"bar"},h("button",{class:"b s",onclick:load},"Liste laden")),out);
+}
+
+function cleaner(){
+  const names=["OneDrive.exe","Teams.exe","ms-teams.exe","Widgets.exe","YourPhone.exe","PhoneExperienceHost.exe","GameBarPresenceWriter.exe"];
+  return h("div",{class:"card"},h("div",{class:"t"},"Vor dem Match aufräumen"),
+    h("div",{class:"d"},"Beendet nur diese bekannten Hintergrundprogramme (falls sie laufen). Sie starten beim nächsten Windows-Start wieder. Deine Spiele und Browser werden nie angefasst."),
+    h("pre",{},names.join("\n")),
+    h("div",{class:"bar"},h("button",{class:"b s",onclick:async()=>{const r=await api("/api/clean",{names});toast(r.closed&&r.closed.length?"Beendet: "+r.closed.join(", "):"Nichts davon lief gerade.")}},"Jetzt aufräumen")));
+}
+
+function wifiNote(){
+  const c=(S.connection||"").toLowerCase();
+  if(!(c.includes("802.11")||c.includes("wi-fi")||c.includes("wlan")||c.includes("wireless")))return h("div");
+  return h("div",{class:"card warn"},h("div",{class:"t"},"Du bist per WLAN verbunden"),
+    h("div",{class:"d"},"WLAN ist die häufigste Ursache für schwankenden Ping und Paketverlust. Ein LAN-Kabel bringt meist mehr als jeder Tweak. Wenn kein Kabel möglich ist: näher an den Router, 5-GHz-Netz wählen und andere Geräte beim Spielen nicht streamen lassen."));
+}
+
+function bloatCard(){
+  const out=h("div");
+  return h("div",{class:"card"},h("div",{class:"t"},"Ping unter Last testen"),
+    h("div",{class:"d"},"Der häufigste Ping-Killer: Sobald nebenbei etwas lädt (Download, Stream, Update), staut der Router Daten und dein Ping springt hoch. Der Test misst deinen Ping erst im Leerlauf, dann während die Leitung voll ist. Dauert etwa 30 Sekunden. Schließe vorher andere Downloads."),
+    h("div",{class:"bar"},h("button",{class:"b",onclick:async e=>{e.target.disabled=true;out.textContent="Messe Leerlauf, dann mit voller Leitung …";
+      let r;try{r=await api("/api/bloat",{})}catch(err){out.textContent=err.message;e.target.disabled=false;return}
+      e.target.disabled=false;out.replaceChildren();
+      if(r.grade==="?"){out.append(h("div",{class:"note"},r.advice));return}
+      out.append(h("table",{},
+        h("tr",{},h("th",{},"Messung"),h("th",{},"Ping"),h("th",{},"Schwankung"),h("th",{},"Verlust")),
+        [["Leerlauf",r.idle],["Unter Last",r.loaded]].map(([n,x])=>h("tr",{},h("td",{},n),h("td",{},x.avg.toFixed(0)+" ms"),h("td",{},x.jitter.toFixed(1)+" ms"),h("td",{},x.loss.toFixed(0)+" %")))),
+        h("div",{class:"t",style:"margin-top:10px"},"Note "+r.grade+": +"+Math.max(0,r.delta).toFixed(0)+" ms unter Last (Downloadtempo im Test: "+r.mbit.toFixed(0)+" Mbit/s)"),
+        h("div",{class:"d"},r.advice))}},"Test starten"),out));
+}
+
+function dnsCard(){
+  const out=h("div");
+  const card=h("div",{class:"card"},h("div",{class:"t"},"Schnellster DNS-Server"),
+    h("div",{class:"d"},"DNS wandelt Namen in Adressen um. Das beschleunigt den Verbindungsaufbau und das Matchmaking, nicht den Ping im laufenden Match. Messung dauert etwa 20 Sekunden."),
+    h("div",{class:"bar"},
+      h("button",{class:"b",onclick:async e=>{e.target.disabled=true;out.textContent="Messe …";
+        const r=await api("/api/dns/bench",{});e.target.disabled=false;out.replaceChildren();
+        const ok=r.results.filter(x=>!x.err);const bestAvg=ok.length?ok[0].avg:0;
+        out.append(h("table",{},h("tr",{},h("th",{},"Anbieter"),h("th",{},"Antwortzeit"),h("th",{},"")),
+          r.results.map((x,i)=>h("tr",{},h("td",{class:i===0&&!x.err?"best":""},x.name+(i===0&&!x.err?"  ← schnellster":"")),h("td",{},x.err?x.err:x.avg.toFixed(1)+" ms"),
+            h("td",{},x.err?null:h("button",{class:"b s",onclick:async()=>{const a=await api("/api/dns/apply",{servers:[x.ip,x.ip2]});toast(a.ok?x.name+" ist jetzt aktiv":a.error);load()}},"Verwenden"))))));
+      }},"Messen"),
+      S.dnsApplied?h("button",{class:"b r",onclick:async()=>{const a=await api("/api/dns/apply",{reset:true});toast(a.ok?"DNS zurückgesetzt":"Fehler");load()}},"DNS zurücksetzen"):null),out);
+  return card;
+}
+
+function finder(){
+  const cfg=S.config;
+  const out=h("div");
+  const advice=h("div",{class:"note"});
+  async function run(group,btn){
+    btn.disabled=true;out.textContent="Messe … (10 Pings pro Ziel, kann bis zu einer Minute dauern)";
+    let r;try{r=await api("/api/probe",{group,count:10})}catch(e){out.textContent=e.message;btn.disabled=false;return}
+    btn.disabled=false;out.replaceChildren();
+    if(!r.results.length){out.textContent="Keine Ziele eingetragen.";return}
+    const best=r.results.find(x=>!x.err);
+    const mx=Math.max(...r.results.filter(x=>!x.err).map(x=>x.avg),1);
+    out.append(h("table",{},h("tr",{},h("th",{},"Ziel"),h("th",{},"Ping"),h("th",{},"Schwankung"),h("th",{},"Verlust"),h("th",{},"")),
+      r.results.map(x=>h("tr",{},
+        h("td",{class:best&&x===best?"best":""},x.name+(best&&x===best?"  ← am besten":"")),
+        h("td",{},x.err?x.err:x.avg.toFixed(0)+" ms"+(x.method==="tcp"?" (TCP)":"")),
+        h("td",{},x.err?"":x.jitter.toFixed(1)+" ms"),
+        h("td",{},x.err?"":x.loss.toFixed(0)+" %"),
+        h("td",{},x.err?null:h("div",{class:"meter"},h("i",{style:"width:"+Math.max(4,100*x.avg/mx)+"%"})))))));
+    if(group==="valorant"&&best)advice.textContent="Niedrigster Ping: "+best.name+". In Valorant wählst du die Region in der Lobby beim Warteschlangen-Bereich.";
+    else if(group==="epic"&&best)advice.textContent="Beste Fortnite-Region für dich: "+best.name+". Bei offiziellem Fortnite: Einstellungen → Spiel → Matchmaking-Region. Bei Retrac gilt, was Retrac selbst anbietet.";
+    else if(best)advice.textContent="Bestes Ziel in deiner Liste: "+best.name+".";
+  }
+  const hosts=h("div");
+  const rows=cfg.custom.map(t=>({...t}));
+  function drawHosts(){hosts.replaceChildren(...rows.map((t,i)=>h("div",{class:"row",style:"margin-bottom:6px"},
+    h("input",{type:"text",value:t.name,placeholder:"Name",oninput:e=>t.name=e.target.value}),
+    h("input",{type:"text",value:t.host,placeholder:"Adresse (IP oder Name)",oninput:e=>t.host=e.target.value}),
+    h("button",{class:"b s",onclick:()=>{rows.splice(i,1);drawHosts()}},"×"))))}
+  drawHosts();
+  const b1=h("button",{class:"b",onclick:e=>run("epic",e.target)},"Fortnite-Regionen testen");
+  const b3=h("button",{class:"b",onclick:e=>run("valorant",e.target)},"Valorant-Server testen");
+  const b2=h("button",{class:"b",onclick:async e=>{await api("/api/config",{retracExe:cfg.retracExe,fortniteExe:cfg.fortniteExe,valorantExe:cfg.valorantExe,configDir:cfg.configDir,custom:rows});await run("custom",e.target)}},"Meine Server testen");
+  return h("div",{},
+    h("div",{class:"card"},h("div",{class:"t"},"Server-Finder"),
+      h("div",{class:"d"},"Misst Ping, Schwankung und Paketverlust und sortiert nach dem, was sich im Spiel am besten anfühlt. Schwankung und Verlust zählen stärker als ein paar ms Unterschied."),
+      h("div",{class:"d"},"Wichtig: Das ist ein Messgerät, kein Umleiter wie ExitLag. ExitLag besitzt eigene Relay-Server und einen Treiber, der Spielpakete umleitet. Das kann dieses Programm nicht."),
+      h("div",{class:"d"},"Die Valorant-Adressen stammen aus einem Esports.net-Artikel und sind nicht von Riot bestätigt. Sie dienen nur als Ping-Ziele."),
+      h("div",{class:"bar"},b1,b3)),
+    h("div",{class:"card"},h("div",{class:"t"},"Eigene Server (z. B. Retrac)"),
+      h("div",{class:"d"},"Trag hier die Adressen ein, die du testen willst. Der vorgegebene Eintrag stammt aus dem Aeox-Video und ist nicht bestätigt. Ersetze ihn, wenn du die richtige Adresse kennst."),
+      hosts,h("div",{class:"bar"},h("button",{class:"b s",onclick:()=>{rows.push({name:"",host:""});drawHosts()}},"+ Server"),b2)),
+    livePing(),advice,out);
+}
+
+function livePing(){
+  const targets=[...S.config.custom.map(t=>[t.name,t.host]),["Fortnite Europa","ping-eu.ds.on.epicgames.com"],["Fortnite NA-Ost","ping-nae.ds.on.epicgames.com"],["Cloudflare (Test)","1.1.1.1"]];
+  const sel=h("select",{style:"background:#0c0f17;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:14px"},targets.map(([n,hst])=>h("option",{value:hst},n+" ("+hst+")")));
+  const cv=h("canvas",{width:900,height:140,style:"width:100%;height:140px;background:#0c0f17;border:1px solid var(--line);border-radius:8px"});
+  const stat=h("div",{class:"d"},"Starte die Messung, dann zocke und schau, wann der Ping springt.");
+  let run=false,data=[],lost=0,sent=0;
+  function draw(){
+    const g=cv.getContext("2d");g.clearRect(0,0,900,140);
+    const vals=data.filter(v=>v!=null);const mx=Math.max(50,...vals)*1.1;
+    g.strokeStyle="#232a3b";g.lineWidth=1;for(let i=1;i<4;i++){g.beginPath();g.moveTo(0,i*35);g.lineTo(900,i*35);g.stroke()}
+    g.strokeStyle="#7c6cff";g.lineWidth=2;g.beginPath();let pen=false;
+    data.forEach((v,i)=>{const x=i*(900/59),y=v==null?null:140-(v/mx)*130;if(y==null){pen=false;return}if(!pen){g.moveTo(x,y);pen=true}else g.lineTo(x,y)});g.stroke();
+    g.fillStyle="#ff6b6b";data.forEach((v,i)=>{if(v==null)g.fillRect(i*(900/59)-1,0,3,140)});
+    g.fillStyle="#8a94ab";g.font="12px sans-serif";g.fillText(mx.toFixed(0)+" ms",4,12);
+    if(vals.length){const avg=vals.reduce((a,b)=>a+b,0)/vals.length;
+      stat.textContent="Jetzt "+vals[vals.length-1].toFixed(0)+" ms · Durchschnitt "+avg.toFixed(0)+" ms · Min "+Math.min(...vals).toFixed(0)+" · Max "+Math.max(...vals).toFixed(0)+" · Verlust "+(100*lost/Math.max(sent,1)).toFixed(0)+" %"}
+  }
+  async function loop(){
+    while(run&&!dead){
+      sent++;let v=null;
+      try{const r=await api("/api/ping1",{host:sel.value});if(r.ok)v=r.ms;else lost++}catch(e){return}
+      data.push(v);if(data.length>60)data.shift();draw();
+      await new Promise(r=>setTimeout(r,700));
+    }
+  }
+  const btn=h("button",{class:"b",onclick:()=>{run=!run;btn.textContent=run?"Stopp":"Start";if(run){data=[];lost=0;sent=0;loop()}}},"Start");
+  return h("div",{class:"card"},h("div",{class:"t"},"Live-Ping"),
+    h("div",{class:"d"},"Misst jede Sekunde den Ping und zeichnet ihn auf. Rote Striche sind verlorene Pakete. Lass es im Hintergrund laufen, während du spielst, und schau danach, wann es gehakt hat."),
+    h("div",{class:"bar"},sel,btn),cv,stat);
+}
+
+function updateCard(){
+  const out=h("div",{class:"d"});
+  const auto=h("input",{type:"checkbox"});auto.checked=!!S.config.autoUpdate;
+  auto.onchange=async()=>{await api("/api/autoupdate",{on:auto.checked});toast(auto.checked?"Auto-Update an":"Auto-Update aus")};
+  return h("div",{class:"card"},h("div",{class:"t"},"Updates"),
+    h("div",{class:"d"},"Installierte Version: "+S.version+". Neue Versionen kommen von github.com/TeizenGoty/teizen-boost. Jede Datei wird vor dem Einbau per SHA256-Prüfsumme kontrolliert."),
+    h("label",{style:"display:flex;gap:8px;align-items:center;color:var(--tx)"},auto,"Beim Start automatisch aktualisieren"),
+    h("div",{class:"bar"},
+      h("button",{class:"b",onclick:async e=>{e.target.disabled=true;out.textContent="Suche …";
+        const r=await api("/api/update/check",{});e.target.disabled=false;
+        if(!r.ok){out.textContent=r.error;return}
+        if(!r.update){out.textContent="Du hast die neueste Version ("+r.version+").";return}
+        out.replaceChildren("Neue Version "+r.update.version+" verfügbar. ",
+          h("button",{class:"b",onclick:async ev=>{ev.target.disabled=true;out.textContent="Lade und prüfe …";
+            let u;try{u=await api("/api/update/apply",{})}catch(err){return}
+            if(!u.ok){out.textContent=u.error;return}
+            out.textContent=u.restarting?"Aktualisiert auf "+u.version+". Teizen Boost startet neu, die neue Seite öffnet sich gleich.":"Schon aktuell."}},"Jetzt aktualisieren"))}},"Nach Updates suchen")),out);
+}
+
+function about(){
+  return h("div",{},updateCard(),
+    h("div",{class:"card"},h("div",{class:"t"},"So geht Teizen Boost mit deinem PC um"),
+      h("pre",{},"• Jede Änderung hat eine Vorschau mit den genauen Zeilen.\n• Vor jeder Änderung werden die Originalwerte in\n  "+S.dataDir+"\\backup.json gespeichert.\n• „Zurücksetzen“ stellt genau diese Werte wieder her.\n• Keine Telemetrie. Das Programm spricht nur mit 127.0.0.1\n  (diese Seite) und misst Ping zu den Adressen, die du siehst.\n• Keine Eingriffe in Spieldateien oder Anti-Cheat.\n• Bewusst NICHT enthalten: bcdedit-Timer-Tweaks, Dienste abschalten,\n  „Nagle aus“ (wirkt nicht auf UDP-Spiele) und andere Placebo-Tweaks.")),
+    h("div",{class:"card"},h("div",{class:"t"},"Programm beenden"),
+      h("div",{class:"d"},"Schließt Teizen Boost. Deine Einstellungen bleiben aktiv."),
+      h("div",{class:"bar"},h("button",{class:"b s",onclick:async()=>{await api("/api/quit",{});document.body.textContent="Beendet. Du kannst dieses Fenster schließen."}},"Beenden"))));
+}
+
+$("#bRestoreAll").onclick=async()=>{if(!confirm("Alle Änderungen von Teizen Boost zurücksetzen?"))return;const r=await api("/api/restore",{ids:[]});toast(r.ok?"Alles zurückgesetzt":"Fehler:\n"+r.errors.join("\n"));load()};
+$("#bPoint").onclick=async()=>{const r=await api("/api/restorepoint",{});toast(r.ok?"Wiederherstellungspunkt erstellt":r.error)};
+setInterval(()=>{if(!dead)fetch("/api/ping",{method:"POST",headers:{"X-TB":TOKEN}}).catch(()=>showDead())},4000);
+addEventListener("pagehide",()=>{try{navigator.sendBeacon("/api/bye")}catch(e){}});
+load().catch(e=>{if(!dead)document.body.textContent="Fehler: "+e.message});
+</script>
+</body>
+</html>
